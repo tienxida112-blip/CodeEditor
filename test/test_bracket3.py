@@ -1,0 +1,21 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={'width': 1600, 'height': 950})
+    pg.goto('http://localhost:8321/editor/', wait_until='networkidle', timeout=30000)
+    pg.wait_for_timeout(500)
+    pg.fill('#code', 'local t = { a = (1 + 2) }\n')
+    pg.click('#code')
+    # caret in middle of "local" (index 3)
+    pg.eval_on_selector('#code', 'el => { el.focus(); el.setSelectionRange(3, 3); }')
+    pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowLeft')
+    pg.wait_for_timeout(150)
+    a = pg.locator('.bracket-box').count()
+    # now caret right after '('
+    pg.eval_on_selector('#code', 'el => { el.focus(); el.setSelectionRange(17, 17); }')
+    pg.keyboard.press('ArrowRight'); pg.keyboard.press('ArrowLeft')
+    pg.wait_for_timeout(150)
+    bcount = pg.locator('.bracket-box').count()
+    pg.screenshot(path='bracket_match.png', clip={'x': 0, 'y': 0, 'width': 1600, 'height': 200})
+    print('boxes in "local":', a, '| boxes after ( :', bcount)
+    b.close()

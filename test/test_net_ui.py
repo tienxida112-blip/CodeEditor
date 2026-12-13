@@ -1,0 +1,28 @@
+from playwright.sync_api import sync_playwright
+sample = open('../test-samples/ironbrew2_26d9d1a1.lua', 'r', encoding='utf8').read()
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={'width': 1600, 'height': 950})
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto('http://localhost:8321/editor/', wait_until='networkidle', timeout=30000)
+    pg.wait_for_timeout(600)
+    pressed = pg.locator('#net-btn').get_attribute('aria-pressed')
+    print('virtual network button pressed (default ON):', pressed)
+    pg.fill('#code', sample)
+    pg.wait_for_timeout(300)
+    pg.keyboard.press('Control+Enter')
+    pg.wait_for_timeout(800)
+    out = pg.locator('#console').inner_text()
+    print('---- console ----')
+    print(out)
+    pg.screenshot(path='lph_network.png')
+    # toggle off and rerun: should fail the HttpGet compat path
+    pg.click('#net-btn')
+    pg.wait_for_timeout(150)
+    pg.keyboard.press('Control+Enter')
+    pg.wait_for_timeout(800)
+    print('---- console after toggle OFF ----')
+    print(pg.locator('#console').inner_text())
+    print('page errors:', errs if errs else 'none')
+    b.close()

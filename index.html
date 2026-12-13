@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<script>
+  /* luau-web ships as a deferred ES module (Asyncify forbids IIFE bundles).
+   * This promise resolves (in src/luau-entry.js) once window.LuauWeb is set;
+   * engine.js awaits it before booting the Luau backend. */
+  window.__luauWebReady = new Promise(function (resolve) { window.__luauWebResolve = resolve; });
+</script>
+<title>Luau Workbench — Lua / Luau / Roblox Editor</title>
+<meta name="description" content="Offline editor for Lua, Luau and Roblox Lua with an emulated Roblox API, plus JavaScript, Python and JSON. Runs entirely in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='8' y='8' width='84' height='84' rx='18' fill='%2300a2ff'/%3E%3Ctext x='50' y='72' font-size='52' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold'%3EL%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== title bar ===== -->
+  <header id="titlebar">
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 100 100" aria-hidden="true">
+        <rect x="6" y="6" width="88" height="88" rx="20" fill="#00a2ff"/>
+        <text x="50" y="74" font-size="54" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, monospace" font-weight="700">L</text>
+      </svg>
+      <span>Luau Workbench<small>Lua · Luau · Roblox API · JS · Python · JSON</small></span>
+    </div>
+
+    <div class="pill" id="offline-pill" title="Everything runs locally by default — HTTP answered locally. Use the globe button to switch network modes (Virtual / Off / REAL)."><span class="dot"></span>100% offline</div>
+
+    <div class="spacer"></div>
+
+    <button class="tb-btn icon" id="theme-toggle" title="Toggle theme" aria-label="Toggle theme">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    </button>
+    <button class="tb-btn" id="download-btn" title="Download current file (Ctrl+S)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Save
+    </button>
+    <button class="tb-btn ghost" id="find-btn" title="Find & replace (Ctrl+F / Ctrl+H)" aria-label="Find and replace">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
+    <button class="tb-btn ghost" id="wrap-btn" title="Toggle word wrap" aria-label="Toggle word wrap" aria-pressed="false">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="17" y2="18"/><polyline points="15 9 18 12 15 15" transform="translate(3 0)"/></svg>
+    </button>
+    <button class="tb-btn ghost" id="readonly-btn" title="Toggle read-only (Ctrl+Alt+R)" aria-label="Toggle read-only" aria-pressed="false">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </button>
+    <select id="lua-version-select" class="tb-select" hidden aria-label="Lua version" title="Lua version for plain .lua files. Roblox/Luau files always run on the Luau engine.">
+      <option value="lua51">Lua 5.1</option>
+      <option value="lua52">Lua 5.2</option>
+      <option value="lua53" selected>Lua 5.3</option>
+      <option value="lua54">Lua 5.4</option>
+    </select>
+    <button class="tb-btn ghost" id="net-btn" title="Virtual network (default): HTTP answered locally — logged, nothing leaves this tab. Click to cycle: Virtual → Off → REAL (sends real HTTP requests)." aria-label="Network mode: virtual (click to cycle)" aria-pressed="true">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="3.6" y1="9" x2="20.4" y2="9"/><line x1="3.6" y1="15" x2="20.4" y2="15"/><path d="M12 3a12 12 0 0 1 3 9 12 12 0 0 1-3 9 12 12 0 0 1-3-9 12 12 0 0 1 3-9z"/></svg>
+    </button>
+    <button class="tb-btn primary" id="run-btn" title="Run (Ctrl+Enter)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20"/></svg>
+      <span id="run-label">Run</span>
+    </button>
+  </header>
+
+  <!-- ===== main ===== -->
+  <div id="main">
+
+    <!-- rail -->
+    <nav id="rail" aria-label="Panels">
+      <button class="rail-btn active" data-panel="files" data-tip="Files" aria-label="Files panel">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      </button>
+      <button class="rail-btn" data-panel="api" data-tip="Roblox API reference" aria-label="API dump panel">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      </button>
+      <button class="rail-btn" data-panel="about" data-tip="About &amp; limits" aria-label="About panel">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      </button>
+    </nav>
+
+    <!-- sidebar -->
+    <aside id="sidebar">
+
+      <!-- files -->
+      <section class="panel visible" id="panel-files" aria-label="Files">
+        <div class="panel-head">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          FILES
+        </div>
+        <div class="new-file-row">
+          <button class="btn-ghost" id="new-file-btn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            New .lua file
+          </button>
+        </div>
+        <div class="panel-body" id="file-list"></div>
+        <div class="new-file-row" style="border-top:1px solid var(--border); border-bottom:none;">
+          <button class="btn-ghost" id="reset-samples">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Restore samples
+          </button>
+        </div>
+      </section>
+
+      <!-- API dump -->
+      <section class="panel" id="panel-api" aria-label="Roblox API reference">
+        <div class="panel-head">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          ROBLOX API DUMP
+          <div class="spacer"></div>
+          <button class="mini-btn api-tab active" data-api-tab="classes">Classes</button>
+          <button class="mini-btn api-tab" data-api-tab="enums">Enums</button>
+        </div>
+        <div class="api-search">
+          <input id="api-search" type="text" placeholder="Search classes, members, enums…" autocomplete="off" spellcheck="false" aria-label="Search API dump">
+        </div>
+        <div class="api-stats" id="api-stats">Loading…</div>
+        <div class="panel-body" id="api-list"></div>
+      </section>
+
+      <!-- about -->
+      <section class="panel" id="panel-about" aria-label="About">
+        <div class="panel-head">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          ABOUT
+        </div>
+        <div class="about-body panel-body">
+          <h3>What this is</h3>
+          A local, offline code editor for <b>Lua</b>, <b>Luau</b> and <b>Roblox Lua</b>, plus <b>JavaScript</b>, <b>Python</b> and <b>JSON</b>. Everything runs in your browser tab — nothing is uploaded anywhere.
+
+          <h3>What actually runs</h3>
+          <ul>
+            <li><span class="ok">✓</span> <b>Roblox / Luau files run on a genuine Luau VM</b> (<code>luau-web</code>, WebAssembly): Luau syntax and semantics — generalized iteration, <code>+=</code> compound assignment, if-then-else expressions, type-packed variadics — plus Luau's <code>bit32</code> and string library.</li>
+            <li><span class="ok">✓</span> <b>Plain <code>.lua</code> files get a Lua 5.x picker</b> — the dropdown in the top toolbar, shown only when a plain Lua file is active (choice persists as <code>luau-lua-version</code>, default <b>5.3</b>): <b>Lua 5.3</b> (fengari): closures, metatables, coroutines, bit32, <code>//</code>, integers · <b>Lua 5.1</b> (wasmoon): upstream PUC Lua 5.1 in WASM, <code>unpack</code>, <code>setfenv</code> · <b>Lua 5.2</b> (omnilua): <code>bit32</code>, <code>goto</code>, all-double numbers (no integer subtype until 5.3) · <b>Lua 5.4</b> (wasmoon): upstream PUC Lua 5.4 in WASM, integers, <code>//</code>.</li>
+            <li><span class="ok">✓</span> Luau-only syntax in files run by the <b>Lua 5.x</b> engines (common in obfuscated output) is transpiled before compilation: binary numerals (<code>0b1011</code>), underscore separators (<code>1_000_000</code>, <code>0xDEAD_BEEF</code>) and <code>continue</code> statements. The Luau VM needs no such pass.</li>
+            <li><span class="ok">✓</span> Luau globals: <code>unpack</code> (alias of <code>table.unpack</code>), and <code>bit32</code> with the Luau extras <code>countlz</code>, <code>countrz</code>, <code>byteswap</code>, <code>lrotate</code>, <code>rrotate</code>.</li>
+            <li><span class="ok">✓</span> <b>Network modes</b> (toolbar globe cycles three modes, <b>Virtual is ON by default</b>): <b>Virtual</b> — <code>HttpService</code> requests, <code>request()</code> and legacy <code>game:HttpGet</code> are answered <b>locally</b> with a canned 200 and logged as <code>[network] METHOD url</code>; <b>no real traffic ever leaves this tab</b>. Inject a fake payload with <code>__rbx_set_network_stub('...')</code>. <b>Off</b> — HTTP disabled, calls raise (like a game with <code>HttpEnabled = false</code>). <b>REAL</b> (explicit opt-in, never the default) — requests are sent over real HTTP(S) from this page (browser) or the Node CLI (<code>NETWORK=real node test_lph.js …</code>). Responses must be CORS-readable in the browser; non-2xx results raise. <b>Real mode sends script traffic to remote servers and can fetch and run remote code — enable it only for scripts you trust.</b> The pill in the top bar shows the current mode (“100% offline” / “HTTP off” / “NETWORK REAL”).</li>
+            <li><span class="ok">✓</span> Obfuscated Luau scripts can often execute — the syntax is preprocessed and the runtime provides the executor/Roblox environment they expect. Heavy VM-style protections may still exceed the instruction budget, and scripts built for a specific game (e.g. reading game-specific workspace objects) or requiring network access cannot run — same as in real life outside that game.</li>
+            <li><span class="ok">✓</span> Roblox API <em>emulation</em> written against the public API dump: <code>Instance.new</code>, services, <code>Vector3</code>/<code>Color3</code>/<code>CFrame</code>/<code>UDim2</code> math, <code>Enum</code>, events (<code>:Connect</code>, <code>:Wait</code>), attributes, CollectionService tags, TweenService, DataStoreService (in-memory).</li>
+            <li><span class="ok">✓</span> <code>type()</code> vs <code>typeof()</code>: <code>type()</code> returns <code>"userdata"</code>/<code>"number"</code>/etc.; <code>typeof()</code> returns Roblox type names like <code>"Vector3"</code>, <code>"Instance"</code>, <code>"Enum"</code>.</li>
+            <li><span class="ok">✓</span> JavaScript via the host engine; Python via Skulpt (pure-JS interpreter).</li>
+          </ul>
+
+          <h3>Diagnostics (Problems)</h3>
+          Every warning and error is pinned to a line number — in the gutter (yellow = warning, red = error), as a tinted line in the editor, and in the <b>PROBLEMS</b> tab next to OUTPUT. Click any problem to jump straight to the line. Lua is statically checked as you type (unbalanced blocks, strings, brackets, Luau-only syntax) as well as at run time; JavaScript is checked at compile time and on exceptions; JSON is validated by an exact recursive-descent parser; Python errors from Skulpt report their line too.
+
+          <h3>Executor compatibility API</h3>
+          The Roblox Lua environment also exposes the globals common Roblox executors provide (on the Luau VM these map to Luau's debug library; on the Lua 5.x engines to each engine's native debug library):
+          <ul>
+            <li><code>getgenv</code>, <code>getrenv</code>, <code>getfenv</code>, <code>getsenv</code>, <code>setfenv</code>, <code>getcallingscript</code></li>
+            <li><code>getrawmetatable</code>, <code>setrawmetatable</code> (bypass <code>__metatable</code>), <code>hookmetamethod</code>, <code>hookfunction</code>, <code>checkcaller</code></li>
+            <li><code>isreadonly</code>, <code>setreadonly</code>, <code>make_readonly</code>, <code>make_writeable</code> (logical flags)</li>
+            <li><code>getinstances</code>, <code>getnilinstances</code>, <code>getscripts</code>, <code>getconnections</code></li>
+            <li><code>firesignal</code>, <code>fireclickdetector</code>, <code>firetouchinterest</code>, <code>fireserver</code></li>
+            <li><code>newcclosure</code>, <code>isexecutorclosure</code>, <code>islclosure</code>, <code>iscclosure</code>, <code>comparefunction</code>, <code>cloneref</code></li>
+            <li><code>loadstring</code>, <code>identifyexecutor</code>, <code>getexecutorname</code>, <code>rconsoleprint/warn/err</code>, <code>syn</code></li>
+          </ul>
+          Fidelity notes: <code>getgenv()</code> returns the shared global table; readonly is enforced as a logical flag (tables cannot be frozen); <code>hookfunction</code> records the pair but cannot transparently re-bind an already-loaded closure; <code>queue_on_teleport</code>/<code>setclipboard</code> are no-ops; <code>getnamecallmethod</code> returns nil.
+
+                    <h3>Honest limits</h3>
+          <ul>
+            <li><span class="no">✗</span> This is <b>not</b> the real Roblox engine and does not connect to Roblox. Rendering, physics, networking, the real DataStore backend and Studio are not reproduced.</li>
+            <li><span class="no">✗</span> <b>Real network is opt-in only.</b> By default “HTTP” is a local stub (canned 200, logged as <code>[network] …</code>) and <code>JSONEncode/Decode</code> work fully offline. The REAL mode is an explicit, warned choice: the script (and anything it pulls in) can talk to any server it names. In the browser, cross-origin endpoints without CORS headers (e.g. pastebin raw) are blocked by the browser and fail with a clear error — use the Node CLI for those. Turn REAL off to go back to the virtual stub, or set HTTP off to emulate a game with HTTP fully disabled.</li>
+            <li><span class="no">✗</span> Luau-only syntax that is not transpiled: <code>if-then-else</code> expressions, <code>+=</code>/compound assignment, type annotations. <code>continue</code>, binary numerals and underscore separators <b>are</b> supported.</li>
+            <li><span class="no">✗</span> Scripts run under a 10,000,000-instruction budget; infinite loops and pathological VM dispatchers are stopped. Heavy obfuscated VMs may exceed it.</li>
+            <li><span class="no">✗</span> <code>Workspace.FilteringEnabled</code> (removed from Roblox in 2022) is emulated as <code>true</code> for legacy scripts. <code>workspace.FE</code> and other game-specific objects are not fabricated.</li>
+            <li><span class="no">✗</span> <code>task.wait(n)</code> is virtual time — N seconds pass instantly.</li>
+          </ul>
+
+          <h3>Keyboard</h3>
+          <ul>
+            <li><code>Ctrl/Cmd + Enter</code> — run current file</li>
+            <li><code>Ctrl/Cmd + S</code> — download current file</li>
+            <li><code>Ctrl/Cmd + F</code> / <code>Ctrl/Cmd + H</code> — find / find &amp; replace</li>
+            <li><code>Ctrl/Cmd + Alt + R</code> — toggle read-only</li>
+            <li><code>Ctrl/Cmd + Alt + W</code> — toggle word wrap</li>
+            <li><code>Tab / Shift+Tab</code> — indent / unindent</li>
+            <li><code>↑ / ↓</code> in the REPL — history</li>
+          </ul>
+
+          <h3>Data</h3>
+          Files and theme persist in <code>localStorage</code> on this machine. DataStores are in-memory only and reset on every Run.
+        </div>
+      </section>
+    </aside>
+
+    <!-- editor -->
+    <div id="editor-area">
+      <div id="tabs" role="tablist">
+        <div class="lang-wrap">
+          <select id="lang-select" aria-label="Language">
+            <option value="roblox">Roblox Lua (Luau)</option>
+            <option value="luau">Luau</option>
+            <option value="lua">Lua</option>
+            <option value="json">JSON</option>
+            <option value="javascript">JavaScript</option>
+            <option value="python">Python</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="editor-wrap">
+        <div id="editor-gutter" aria-hidden="true">1
+</div>
+        <div id="editor-scroll">
+          <pre id="highlight" aria-hidden="true"><code id="highlight-code"></code></pre>
+          <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="Start typing… Ctrl+Enter to run" aria-label="Code editor"></textarea>
+          <div id="findbar" hidden role="search" aria-label="Find and replace">
+            <button class="find-toggle" id="replace-toggle" title="Toggle replace row (Ctrl+H)">⌄</button>
+            <input id="find-input" type="text" placeholder="Find…" spellcheck="false" autocomplete="off" aria-label="Find text">
+            <span id="find-count" class="find-count">0/0</span>
+            <button class="find-mini" id="find-prev" title="Previous match (Shift+Enter)">↑</button>
+            <button class="find-mini" id="find-next" title="Next match (Enter)">↓</button>
+            <button class="find-mini" id="find-close" title="Close (Esc)">×</button>
+            <div id="replace-row" hidden>
+              <input id="replace-input" type="text" placeholder="Replace with…" spellcheck="false" autocomplete="off" aria-label="Replace with">
+              <button class="find-mini wide" id="replace-one" title="Replace this match">Replace</button>
+              <button class="find-mini wide" id="replace-all" title="Replace all matches">All</button>
+            </div>
+          </div>
+          <div id="readonly-badge" hidden>READ-ONLY</div>
+          <div id="ac-popup" hidden role="listbox" aria-label="Suggestions"></div>
+          <div class="editor-empty" id="editor-empty" style="display:none">
+            <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" style="opacity:.5"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <div>No file open</div>
+            <div style="font-size:11px">Pick a file on the left, or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> after creating one.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- console -->
+      <div id="console-panel">
+        <div id="resize-handle" title="Drag to resize"></div>
+        <div id="console-head">
+          <div class="console-tabs" role="tablist">
+            <button class="console-tab active" id="ctab-output" data-ctab="output" role="tab">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              OUTPUT
+              <span class="console-count" id="console-count">0</span>
+            </button>
+            <button class="console-tab" id="ctab-problems" data-ctab="problems" role="tab" title="Every problem carries a line number — click one to jump to the line">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              PROBLEMS
+              <span class="console-count problems-count" id="problems-count">0</span>
+            </button>
+          </div>
+          <div class="spacer"></div>
+          <button class="mini-btn" id="clear-console" title="Clear output / diagnostics">Clear</button>
+          <button class="mini-btn" id="toggle-console" title="Collapse / expand">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+        <div id="console" aria-live="polite"></div>
+        <div id="problems" hidden aria-label="Diagnostics"></div>
+        <div id="repl-row">
+          <span class="prompt">lua&gt;</span>
+          <input id="repl-input" type="text" placeholder="Lua REPL — e.g. typeof(Vector3.new(1,2,3))  or  game.Players.LocalPlayer.Name" autocomplete="off" spellcheck="false" aria-label="Lua REPL">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== status bar ===== -->
+  <footer id="statusbar">
+    <span class="status-item status-accent" id="status-lang">Roblox Lua</span>
+    <span class="status-item" id="status-pos">Ln 1, Col 1</span>
+    <span class="status-item" id="status-lines">1 line</span>
+    <span class="status-item" id="status-diags" title="Diagnostics in this file" hidden></span>
+    <div class="spacer"></div>
+    <span class="status-item" id="status-engine" title="Execution engine for the active file">Luau VM (luau-web)</span>
+    <span class="status-item">Ctrl+Enter = Run</span>
+  </footer>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="fengari.bundle.js"></script>
+<script src="skulpt.min.js"></script>
+<script src="skulpt-stdlib.js"></script>
+<script src="wasmoon51.js"></script>
+<script src="wasmoon54.js"></script>
+<script type="module" src="luau-web.js"></script>
+<script type="module" src="omnilua.js"></script>
+<script src="payload.js"></script>
+<script src="api-dump.js"></script>
+<script src="luau.js"></script>
+<script src="engine.js"></script>
+<script src="diagnostics.js"></script>
+<script src="highlighter.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# dependencies & build output (the Pages workflow runs `node build.js` itself)
+node_modules/
+dist/
+# OS / editor noise
+.DS_Store
+*.log

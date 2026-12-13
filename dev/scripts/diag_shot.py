@@ -1,0 +1,17 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={'width': 1440, 'height': 900})
+    pg.goto('http://127.0.0.1:8321/editor/index.html', wait_until='load')
+    pg.wait_for_timeout(900)
+    pg.click('#run-btn')
+    pg.wait_for_timeout(1500)
+    pg.locator('#file-list .file-item', has_text='plain_lua.lua').click()
+    pg.wait_for_timeout(300)
+    pg.fill('#code', 'local x = 1\nfunction broken(\n  print(x)\n\nfor i = 1, 5\n  print(i)\nend')
+    pg.wait_for_timeout(700)
+    pg.click('#ctab-problems')
+    pg.wait_for_timeout(200)
+    pg.screenshot(path='diagnostics_screenshot.png')
+    b.close()
+print('done')
