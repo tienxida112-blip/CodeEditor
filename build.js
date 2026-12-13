@@ -35,11 +35,8 @@ function minifyJsFile(src, dest) {
   fs.writeFileSync(path.join(DIST, dest), out.code);
   console.log('minify ', dest, out.code.length, 'bytes');
 }
-function minifyCssFile(src, dest) {
-  var css = read(src);
-  var out = esbuild.transformSync(css, { loader: 'css', minify: true });
-  fs.writeFileSync(path.join(DIST, dest), out.code);
-  console.log('minify ', dest, out.code.length, 'bytes');
+function minifyCss(css) {
+  return esbuild.transformSync(css, { loader: 'css', minify: true }).code;
 }
 function bundle(entry, outfile, format) {
   esbuild.buildSync({
@@ -175,7 +172,10 @@ minifyJsFile('src/engine.js', 'engine.js');
 minifyJsFile('src/diagnostics.js', 'diagnostics.js');
 minifyJsFile('src/highlighter.js', 'highlighter.js');
 minifyJsFile('src/app.js', 'app.js');
-minifyCssFile('src/style.css', 'style.css');
+// app stylesheet is inlined into the HTML routes at build time (self-contained pages —
+// stylesheet delivery can never take the UI down)
+var minAppCss = minifyCss(read('src/style.css'));
+console.log('inline css', minAppCss.length, 'bytes');
 
 // 5. routes -------------------------------------------------------------------
 var editorTemplate = read('index.html');
@@ -185,11 +185,18 @@ if (editorTemplate.indexOf(headAnchor) !== 0) {
   var hi = editorTemplate.indexOf(headAnchor);
   if (hi === -1) { console.error('editor template: <head> anchor not found'); process.exit(1); }
 }
+var STYLE_LINK = '<link rel="stylesheet" href="style.css">';
+if (editorTemplate.indexOf(STYLE_LINK) === -1) {
+  console.error('editor template: stylesheet link not found'); process.exit(1);
+}
+var editorTemplateInlined = editorTemplate.replace(STYLE_LINK, function () {
+  return '<style>\n' + minAppCss + '\n</style>';
+});
 function editorHtml(depth, bootMode) {
   var base = new Array(depth + 1).join('../'); // depth 1 -> '../', depth 2 -> '../../'
   var inject = '<head>\n<base href="' + base + '">\n' +
     (bootMode ? '<script>window.__BOOT_MODE=' + JSON.stringify(bootMode) + ';</script>\n' : '');
-  return editorTemplate.replace(headAnchor, inject);
+  return editorTemplateInlined.replace(headAnchor, inject);
 }
 function writeRoute(dir, html) {
   var full = path.join(DIST, dir);
